@@ -4,9 +4,12 @@ import * as THREE from 'three';
 // Zero per-frame CPU particle updates, zero Moon cutout forcefields:
 // fireworks & volumetric smoke pass naturally IN FRONT OF the distant Moon.
 export function createSkyPerformance({
-  repertoire, theme, mainScene, fgScene, uniforms, noise, moon,
+  repertoire, theme: _theme, mainScene, fgScene, uniforms, noise, moon,
   positionAt, lookAt, fovAt
 }) {
+  // All 4 flagship spectacles (七彩祥云, 蓝色流星雨, 生命之树, 千轮百花) stay 100% faithful
+  // to the main-link showcase colors across all ?theme=01..20 links; regular sky fireworks keep 60-25-15 theming.
+  const theme = null;
   const phase = { value: 0 };
   const layers = [], soundCues = [];
   const TAU = 2 * Math.PI;
@@ -897,9 +900,8 @@ export function createSkyPerformance({
           vec3 bodyCol = mix(shadowCobalt, vSmokeCol * 0.78, clamp(billow * 0.85, 0.0, 1.0));
           vec3 litCol = bodyCol * (0.58 + 0.48 * coreGlow)
                       + vGlowCol * (coreGlow * 0.38 + headBlaze * 0.68) * sparkFlicker;
-          // Hue-preserving luminance cap so EVERY theme's meteor smoke stays rich & saturated without clipping to white or muddying reds/golds!
-          float maxC = max(litCol.r, max(litCol.g, litCol.b));
-          if (maxC > 1.08) litCol *= 1.08 / maxC;
+          // Keep luminous cobalt deeply saturated (identical to main-link Blue Meteor Shower!)
+          litCol = min(litCol, vec3(0.54, 0.82, 1.22));
 
           // Natural lunar veil glow when cobalt smoke sweeps IN FRONT OF the Moon
           float moonAlign = max(0.0, dot(normalize(vRay), uMoon));
