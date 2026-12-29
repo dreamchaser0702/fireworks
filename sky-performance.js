@@ -23,12 +23,20 @@ export function createSkyPerformance({
   ];
   const color = hex => new THREE.Color(hex).toArray();
 
-  const gold = theme?.main ?? color('#ffad39');
-  const light = theme?.soft ?? color('#ffe59e');
-  const ice = theme?.lightEdge ?? color('#4cd6ff');
-  const diamond = theme?.coreNorm ?? color('#eefaff');
+  const classicGold = color('#ffcf62');
+  const classicWarmGold = color('#ffe394');
+  const classicSilver = color('#eef6ff');
+  const gold = theme ? mix(theme.main, classicGold, 0.32) : color('#ffad39');
+  const light = theme ? mix(theme.soft, classicWarmGold, 0.38) : color('#ffe59e');
+  const ice = theme ? (theme.adj1Soft ?? theme.lightEdge) : color('#4cd6ff');
+  const diamond = classicSilver;
+  // 60-25-15 Thousand Blossoms jewel palette: 60% Theme Main | 25% Adjacent Harmonies | 15% Champagne Gold & Titanium Silver
   const gems = theme
-    ? [theme.main, theme.soft, theme.lightEdge, theme.main, theme.soft]
+    ? [
+        theme.main, theme.main, theme.soft, theme.lightEdge, theme.main, theme.soft,
+        theme.adj1 ?? theme.lightEdge, theme.adj2 ?? theme.soft, theme.adj1Soft ?? theme.lightEdge,
+        classicGold, classicSilver
+      ]
     : ['#ff577e', '#ffb765', '#82deff', '#ff96cf', '#b788ff', '#ff3757', '#79ffde'].map(color);
 
   const common = {
@@ -889,8 +897,9 @@ export function createSkyPerformance({
           vec3 bodyCol = mix(shadowCobalt, vSmokeCol * 0.78, clamp(billow * 0.85, 0.0, 1.0));
           vec3 litCol = bodyCol * (0.58 + 0.48 * coreGlow)
                       + vGlowCol * (coreGlow * 0.38 + headBlaze * 0.68) * sparkFlicker;
-          // Keep luminous cobalt deeply saturated (never clipping overlapping curtains to flat white!)
-          litCol = min(litCol, vec3(0.54, 0.82, 1.22));
+          // Hue-preserving luminance cap so EVERY theme's meteor smoke stays rich & saturated without clipping to white or muddying reds/golds!
+          float maxC = max(litCol.r, max(litCol.g, litCol.b));
+          if (maxC > 1.08) litCol *= 1.08 / maxC;
 
           // Natural lunar veil glow when cobalt smoke sweeps IN FRONT OF the Moon
           float moonAlign = max(0.0, dot(normalize(vRay), uMoon));
@@ -923,18 +932,22 @@ export function createSkyPerformance({
       basePos.z + R.z * lx + U.z * (ly * 0.90) + F.z * lz
     ];
 
-    // Palette: Deep Electric Blue-Cyan Gradient Canopy + Luminous Silver-White Trunk & Roots + Molten-Gold Hanging Waterfall!
-    const treeCyan = theme ? mix(theme.lightEdge, theme.coreNorm, 0.25) : color('#1ee2ff');
+    // Palette:
+    // - Original multicolor: Deep Electric Blue-Cyan Canopy + Silver-White Trunk + Fiery Molten-Gold Waterfall!
+    // - Theme 01..20 mode: Trunk & Roots & Hanging Waterfall ALWAYS stay radiant Fiery Molten Gold!
+    //   Only the vast 23,500-point canopy & bough blossoms bloom in 60% Theme Main + 25% Adjacent Harmonies + 15% Silver/Gold starlight!
+    const treeCyan = theme ? mix(theme.lightEdge, theme.adj1Soft ?? theme.coreNorm, 0.35) : color('#1ee2ff');
     const treeBlue = theme ? theme.main : color('#146eff');
-    const treeTeal = theme ? theme.soft : color('#22f0d6');
-    const treeIce = theme ? theme.coreNorm : color('#d8ffff');
+    const treeTeal = theme ? (theme.adj1 ?? theme.soft) : color('#22f0d6');
+    const treeAdj2 = theme ? (theme.adj2 ?? theme.soft) : color('#36b6ff');
+    const treeIce = classicSilver;
     const treeDeep = theme ? theme.ember : color('#08309c');
-    const trunkSilver = theme ? theme.coreNorm : color('#eef6ff');
-    const trunkMist = theme ? theme.soft : color('#a6ccf4');
-    const trunkSlate = theme ? theme.main : color('#4b74b0');
-    const wfGold = theme ? mix(theme.main, color('#ffae1c'), 0.42) : color('#ffaa18');
-    const wfWarm = theme ? mix(theme.soft, color('#ffe282'), 0.52) : color('#ffe07a');
-    const wfHot = theme ? theme.coreNorm : color('#fff8dc');
+    const trunkSilver = theme ? color('#fff0bf') : color('#eef6ff');
+    const trunkMist = theme ? color('#ffbe46') : color('#a6ccf4');
+    const trunkSlate = theme ? color('#c67418') : color('#4b74b0');
+    const wfGold = color('#ffaa18');
+    const wfWarm = color('#ffe07a');
+    const wfHot = color('#fff8dc');
 
     // Sound & dynamic mountain/cloud illumination cues
     const crownWorld = toWorld(0, 56, 0);
@@ -1150,11 +1163,12 @@ export function createSkyPerformance({
         const topGlow = THREE.MathUtils.clamp((yRaw + 0.5) * 0.7 + shellR * 0.45, 0, 1);
         let col;
         const rPick = rand();
-        if (topGlow > 0.78 && rPick < 0.28) col = treeIce;
-        else if (rPick < 0.48) col = mix(treeBlue, treeCyan, topGlow);
-        else if (rPick < 0.78) col = mix(treeCyan, treeTeal, rand() * 0.7);
+        if (topGlow > 0.76 && rPick < 0.24) col = treeIce; // Crisp titanium silver starlight tips!
+        else if (rPick < 0.56) col = mix(treeBlue, treeCyan, topGlow); // ~56% Theme Main gradient
+        else if (rPick < 0.76) col = mix(treeCyan, treeTeal, rand() * 0.75); // Adjacent Harmony #1
+        else if (rPick < 0.86) col = mix(treeAdj2, treeIce, 0.25 * topGlow); // Adjacent Harmony #2
         else if (rPick < 0.93) col = mix(treeDeep, treeBlue, 0.35 + 0.65 * topGlow);
-        else col = wfWarm; // Delicate warm firefly-gold buds scattered inside the cyan canopy!
+        else col = wfWarm; // Warm golden firefly buds inside the canopy!
         const radFromCrown = Math.hypot(lx, (ly - 56) * 1.25) / 76.0;
         const birth = 12.25 + radFromCrown * 1.35 + rand() * 0.55;
         const pxSize = topGlow > 0.72 ? between(3.2, 6.0) : between(2.4, 4.6);
@@ -1419,31 +1433,22 @@ export function createSkyPerformance({
     const launchBatch = flights(cloudStart, cloudEnd, 1.35, false, 4);
     const rainBatch = flights(cloudStart, cloudEnd, 1.35, false, 4, 15.0);
 
-    // Rich curated painterly palette matching Reference Photo 1 (theme mode uses deep-to-vivid tonal hierarchy with zero whiteout!)
-    const palette = theme
-      ? [
-          { col: scaleV(theme.ember, 0.72), shadow: scaleV(theme.ember, 0.14) },
-          { col: mix(theme.ember, theme.main, 0.42), shadow: scaleV(theme.ember, 0.16) },
-          { col: scaleV(theme.main, 0.92), shadow: scaleV(theme.ember, 0.18) },
-          { col: mix(theme.main, theme.soft, 0.34), shadow: scaleV(theme.ember, 0.20) },
-          { col: scaleV(theme.lightEdge, 0.76), shadow: scaleV(theme.ember, 0.18) },
-          { col: mix(theme.ember, theme.lightEdge, 0.48), shadow: scaleV(theme.ember, 0.16) },
-          { col: scaleV(theme.soft, 0.68), shadow: scaleV(theme.main, 0.18) }
-        ]
-      : [
-          { col: color('#eb1c3a'), shadow: color('#2e0309') }, // 0: Crimson Red
-          { col: color('#f56212'), shadow: color('#381002') }, // 1: Fiery Tangerine Orange
-          { col: color('#f5be14'), shadow: color('#362202') }, // 2: Saffron Gold Yellow
-          { col: color('#f45c8a'), shadow: color('#320816') }, // 3: Coral-Salmon Pink
-          { col: color('#1ea0fa'), shadow: color('#031838') }, // 4: Sky Cerulean Blue
-          { col: color('#16ba70'), shadow: color('#032616') }, // 5: Peacock Emerald Green
-          { col: color('#cf54ec'), shadow: color('#200630') }  // 6: Soft Orchid Violet-Pink
-        ];
+    // SPECTACLE B EXEMPTION: 七彩祥云 ALWAYS keeps its iconic painterly full-spectrum rainbow arch across ALL themes 01..20!
+    // Never dyed monochrome under ?theme=01..20 — preserves crimson, tangerine, saffron, coral, sky-blue, peacock-emerald & orchid!
+    const palette = [
+      { col: color('#eb1c3a'), shadow: color('#2e0309') }, // 0: Crimson Red
+      { col: color('#f56212'), shadow: color('#381002') }, // 1: Fiery Tangerine Orange
+      { col: color('#f5be14'), shadow: color('#362202') }, // 2: Saffron Gold Yellow
+      { col: color('#f45c8a'), shadow: color('#320816') }, // 3: Coral-Salmon Pink
+      { col: color('#1ea0fa'), shadow: color('#031838') }, // 4: Sky Cerulean Blue
+      { col: color('#16ba70'), shadow: color('#032616') }, // 5: Peacock Emerald Green
+      { col: color('#cf54ec'), shadow: color('#200630') }  // 6: Soft Orchid Violet-Pink
+    ];
 
-    const flashWarm = theme ? theme.coreNorm : color('#fff6e4');
-    const flashCool = theme ? theme.lightEdge : color('#eef8ff');
-    const rainGold = theme ? theme.soft : color('#ffd46c');
-    const rainSilver = theme ? theme.coreNorm : color('#f2f8ff');
+    const flashWarm = color('#fff6e4');
+    const flashCool = color('#eef8ff');
+    const rainGold = color('#ffd46c');
+    const rainSilver = color('#f2f8ff');
 
     // Reference stage anchored right at the grand showcase apex so the arch forms one coherent 3D sky monument
     const bArch = stageBasis(13.8, 210);
@@ -1692,10 +1697,14 @@ export function createSkyPerformance({
     const crownPuffs = [];
 
     const cobaltSmoke = theme ? mix(theme.main, theme.ember, 0.22) : color('#1262ff');
+    const cobaltAdjSmoke = theme ? mix(theme.adj1 ?? theme.lightEdge, theme.main, 0.30) : color('#188cff');
     const cobaltDeep = theme ? theme.ember : color('#051a6b');
     const cobaltBright = theme ? theme.lightEdge : color('#46caff');
+    const meteorAdjBright = theme ? (theme.adj1Soft ?? theme.soft) : color('#6ce6ff');
+    const meteorAdj2Bright = theme ? (theme.adj2Soft ?? theme.soft) : color('#8ce8ff');
     const meteorSilk = theme ? theme.lightEdge : color('#6ce6ff');
-    const meteorCore = theme ? theme.coreNorm : color('#f4fdff');
+    const meteorCore = color('#f4fdff'); // Pure crisp titanium silver-white!
+    const meteorChampagne = color('#ffe088'); // Subtle warm champagne gold luxury accent!
 
     // 14 overlapping upper-sky fountains strictly inside visible sky (y = +0.18..+0.36, NEVER from top black bar!)
     const mothers = [
@@ -1771,12 +1780,18 @@ export function createSkyPerformance({
         const forces = [between(0.46, 0.64), between(10.0, 13.6), between(-3.4, -0.9)];
         const life = between(3.45, 4.85);
         const tail = between(1.75, 2.65);
-        const rgb = j % 4 === 0 ? meteorCore : (j % 2 === 0 ? meteorSilk : cobaltBright);
+        // Theme mode meteor mix: ~50% theme main/bright + ~25% adjacent ice-bright + ~20% titanium silver + ~5-8% warm champagne gold!
+        const rgb = theme
+          ? (j % 14 === 0 ? meteorChampagne
+            : j % 5 === 0 ? meteorCore
+            : j % 4 === 1 ? (j % 8 === 1 ? meteorAdjBright : meteorAdj2Bright)
+            : (j % 2 === 0 ? meteorSilk : cobaltBright))
+          : (j % 4 === 0 ? meteorCore : (j % 2 === 0 ? meteorSilk : cobaltBright));
 
         // Layer 1: Razor-crisp shimmering star-silk filament with glowing ice bead tip (fades cleanly well above hills!)
         shower.arc(point, [vx, vy, vz], forces, t, life, life, tail, between(0.58, 0.88), rgb, 1.50);
 
-        // Layer 2: Feathery curling glowing cobalt smoke ribbon hugging right behind this falling thread!
+        // Layer 2: Feathery curling glowing smoke ribbon hugging right behind this falling thread!
         smokeRibbons.push({
           origin: point,
           vel: [vx, vy, vz],
@@ -1786,8 +1801,8 @@ export function createSkyPerformance({
           life: life + between(0.95, 1.55),
           tail: tail * between(1.42, 1.82),
           width: between(11.0, 18.5),
-          smokeCol: j % 3 === 0 ? mix(cobaltSmoke, cobaltBright, 0.30) : cobaltSmoke,
-          glowCol: j % 3 === 0 ? meteorCore : cobaltBright,
+          smokeCol: j % 4 === 0 ? cobaltAdjSmoke : (j % 3 === 0 ? mix(cobaltSmoke, cobaltBright, 0.28) : cobaltSmoke),
+          glowCol: j % 3 === 0 ? meteorCore : (j % 5 === 0 ? meteorAdjBright : cobaltBright),
           seed: rand()
         });
 
@@ -1833,7 +1848,9 @@ export function createSkyPerformance({
         const mForces = [between(0.56, 0.76), between(9.6, 12.8), between(-1.8, -0.4)];
         const mLife = between(2.15, 3.05);
         const mTail = between(0.95, 1.55);
-        const rgb = j % 4 === 0 ? meteorCore : (j % 2 === 0 ? meteorSilk : cobaltBright);
+        const rgb = theme
+          ? (j % 12 === 0 ? meteorChampagne : j % 4 === 0 ? meteorCore : j % 3 === 0 ? meteorAdjBright : meteorSilk)
+          : (j % 4 === 0 ? meteorCore : (j % 2 === 0 ? meteorSilk : cobaltBright));
 
         // Ultra-slender crisp arcing star filaments (zero hazy white blobs!)
         miniShower.arc(mPt, [vx, vy, vz], mForces, tMini, mLife, mLife, mTail, between(0.44, 0.64), rgb, 1.32);

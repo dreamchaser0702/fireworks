@@ -416,6 +416,30 @@
       '20': { hdrMul: 1.22, chromaPow: 1.38, tipWhite: 0.14, tipBoost: 0.42, fgDesat: 0.05, lightMul: 1.38, sparkHdrMul: 1.28, flashMul: 1.18 }
     });
 
+    // Curated gallery-grade adjacent & harmonious accent colors (25% tier) for every theme 01..20
+    const THEME_HARMONY_BY_ID = Object.freeze({
+      '01': { adj1: '#9EC5FF', adj2: '#FFE5B4' }, // 月光银 -> 月影冰蓝 + 淡香槟星银
+      '02': { adj1: '#FF7A2F', adj2: '#FF4B8B' }, // 烈焰红 -> 炽热琥珀橙 + 绯红玫瑰
+      '03': { adj1: '#FF8A65', adj2: '#F6B8C8' }, // 玫瑰粉 -> 暖珊瑚橘 + 浅玫瑰金
+      '04': { adj1: '#FF56B0', adj2: '#9E5BFF' }, // 洋红   -> 娇艳绯粉 + 幻夜兰紫
+      '05': { adj1: '#5C7CFF', adj2: '#E068FF' }, // 紫罗兰 -> 星海蓝紫 + 樱霞粉紫
+      '06': { adj1: '#2EC4FF', adj2: '#9B7AFF' }, // 宝石蓝 -> 冰川亮蓝 + 星云淡紫
+      '07': { adj1: '#24E6E8', adj2: '#9A84FF' }, // 海洋蓝 -> 冰川青 + 极淡星云紫
+      '08': { adj1: '#3AA0FF', adj2: '#68FFC2' }, // 冰川青 -> 蔚海蓝 + 薄荷翠光
+      '09': { adj1: '#1ED6E6', adj2: '#A8FFE0' }, // 翡翠绿 -> 湖水青 + 淡薄荷银
+      '10': { adj1: '#28E098', adj2: '#B8FF52' }, // 森林绿 -> 翡翠清青 + 嫩芽青柠
+      '11': { adj1: '#38E88C', adj2: '#FFF066' }, // 青柠绿 -> 春风翠绿 + 浅阳金黄
+      '12': { adj1: '#FFB830', adj2: '#C8FF66' }, // 柠檬黄 -> 暖蜜橘金 + 清柠柔绿
+      '13': { adj1: '#FF8E34', adj2: '#FFF0B8' }, // 鎏金黄 -> 流霞琥珀 + 香槟流银
+      '14': { adj1: '#FFD54F', adj2: '#FF5A5F' }, // 琥珀橙 -> 暖星金 + 落日珊瑚红
+      '15': { adj1: '#FFB038', adj2: '#FF4E82' }, // 夕阳橘 -> 晚霞金橙 + 绯暮粉红
+      '16': { adj1: '#E0A48C', adj2: '#C48AB8' }, // 豆沙红 -> 暖杏奶茶 + 雾玫干紫
+      '17': { adj1: '#D8C87A', adj2: '#7AB8A8' }, // 橄榄绿 -> 暖麦柔金 + 烟雨苔青
+      '18': { adj1: '#7CA8E0', adj2: '#A6DEC8' }, // 朦胧青 -> 静谧雾蓝 + 青瓷薄荷
+      '19': { adj1: '#68B2E8', adj2: '#BA8CD8' }, // 雾蓝紫 -> 月雾浅蓝 + 淡烟丁香
+      '20': { adj1: '#E088A8', adj2: '#8B88D8' }  // 灰梅紫 -> 烟霞藕粉 + 暮霭雾紫
+    });
+
     function srgbChannelToLinear(c) {
       return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     }
@@ -464,6 +488,19 @@
       const deepMain = lerpRgb3(main, ember, 0.42);
       const lightEdge = lerpRgb3(main, soft, 0.55);
       const coreNorm = normalizeRgb3(core);
+      const harmDef = THEME_HARMONY_BY_ID[themeDef.id] || { adj1: themeDef.soft, adj2: themeDef.core };
+      const adj1 = hexToLinearRGB(harmDef.adj1);
+      const adj2 = hexToLinearRGB(harmDef.adj2);
+      const adj1Soft = lerpRgb3(adj1, [1.0, 0.99, 0.97], 0.30);
+      const adj2Soft = lerpRgb3(adj2, [1.0, 0.99, 0.97], 0.28);
+      const adj1Deep = lerpRgb3(adj1, ember, 0.32);
+      const adj2Deep = lerpRgb3(adj2, ember, 0.32);
+      // 15% universal classic luxury firework accents (champagne gold & titanium silver)
+      const champagneGold = hexToLinearRGB('#FFCE62');
+      const champagneDeep = hexToLinearRGB('#D97E18');
+      const champagneCore = hexToLinearRGB('#FFF6D6');
+      const titaniumSilver = hexToLinearRGB('#E8F2FF');
+      const silverDeep = hexToLinearRGB('#9CB8E0');
       const lightCol = [
         Math.min(1.45, main[0] * optics.lightMul),
         Math.min(1.45, main[1] * optics.lightMul),
@@ -475,15 +512,18 @@
         Math.min(1.5, main[2] * 1.08 * optics.flashMul)
       ];
 
-      // Precomputed zero-GC tier palettes (~65% main / ~25% soft / ~10% core; ember in shader & spark tail):
-      // - palLow  (Low tier / Act IV base): deeper main -> deepMain grounded foundation
-      // - palMid  (Acts I-III & Act IV mid): lightEdge -> rich main outer, soft midRing, core pistil
-      // - palHigh (Act IV high crown): luminous soft edging dropping into main -> ember, core reserved for 10% pistil/tips!
-      // - palSoft (Secondary accent sweep): soft -> main with core mid-accent
-      const palLow  = Object.freeze({ cA: main,      cB: deepMain, midRing: main, pistil: soft, dust: deepMain, light: lightCol });
-      const palMid  = Object.freeze({ cA: lightEdge, cB: main,     midRing: soft, pistil: core, dust: main,     light: lightCol });
-      const palHigh = Object.freeze({ cA: soft,      cB: main,     midRing: soft, pistil: core, dust: main,     light: lightCol });
-      const palSoft = Object.freeze({ cA: soft,      cB: main,     midRing: core, pistil: soft, dust: soft,     light: lightCol });
+      // Precomputed zero-GC 60-25-15 theme palettes:
+      // - 60% Main Theme tiers (palLow / palMid / palHigh / palSoft) with champagne/silver pistil highlights
+      // - 25% Harmonious Adjacent tiers (palAdj1 / palAdj2)
+      // - 15% Classic Luxury Accents (palGold / palSilver)
+      const palLow    = Object.freeze({ cA: main,           cB: deepMain,  midRing: main,          pistil: champagneCore,  dust: deepMain,      light: lightCol });
+      const palMid    = Object.freeze({ cA: lightEdge,      cB: main,      midRing: soft,          pistil: champagneCore,  dust: main,          light: lightCol });
+      const palHigh   = Object.freeze({ cA: soft,           cB: main,      midRing: adj1Soft,      pistil: titaniumSilver, dust: main,          light: lightCol });
+      const palSoft   = Object.freeze({ cA: soft,           cB: main,      midRing: champagneCore, pistil: soft,           dust: soft,          light: lightCol });
+      const palAdj1   = Object.freeze({ cA: adj1Soft,       cB: adj1,      midRing: soft,          pistil: champagneCore,  dust: adj1Deep,      light: adj1 });
+      const palAdj2   = Object.freeze({ cA: adj2Soft,       cB: adj2,      midRing: adj1Soft,      pistil: titaniumSilver, dust: adj2Deep,      light: adj2 });
+      const palGold   = Object.freeze({ cA: champagneCore,  cB: champagneGold, midRing: soft,      pistil: titaniumSilver, dust: champagneDeep, light: champagneGold });
+      const palSilver = Object.freeze({ cA: titaniumSilver, cB: lerpRgb3(titaniumSilver, lightEdge, 0.34), midRing: champagneCore, pistil: main, dust: silverDeep, light: titaniumSilver });
 
       return Object.freeze({
         id: themeDef.id,
@@ -491,7 +531,8 @@
         hex: themeDef,
         optics,
         main, soft, core, ember, deepMain, lightEdge, coreNorm, lightCol, flashCol,
-        palLow, palMid, palHigh, palSoft
+        adj1, adj2, adj1Soft, adj2Soft, champagneGold, champagneDeep, champagneCore, titaniumSilver,
+        palLow, palMid, palHigh, palSoft, palAdj1, palAdj2, palGold, palSilver
       });
     }
 
@@ -3715,14 +3756,16 @@
               vec3 normHue = vColor / max(0.001, maxC);
               vec3 pureChroma = pow(clamp(normHue, 0.0, 1.0), vec3(uThemeChromaPow)) * maxC;
               vec3 origEmber = pureChroma * 0.24 + vec3(0.84, 0.18, 0.032) * max(0.55, maxC * 0.45);
-              vec3 themeEmber = uThemeEmber * max(0.70, maxC * 0.62);
-              vec3 vividFlame = mix(pureChroma, mix(origEmber, themeEmber, uUseTheme), emberMix * mix(0.74, 0.78, uUseTheme));
+              // Self-hue preserving ember cooling so 25% adjacent & 15% champagne-gold/silver bursts stay true to their own colors!
+              vec3 selfCoolEmber = pureChroma * 0.34 + vec3(0.52, 0.15, 0.035) * max(0.30, maxC * 0.24);
+              vec3 themeEmber = mix(selfCoolEmber, uThemeEmber * max(0.65, maxC * 0.56), 0.24);
+              vec3 vividFlame = mix(pureChroma, mix(origEmber, themeEmber, uUseTheme), emberMix * mix(0.74, 0.66, uUseTheme));
 
               float depthFade = smoothstep(2.5, 7.8, vDepth);
               float popEntryFade = (uIsFg > 0.5 && vForceFg < 0.5) ? smoothstep(uPopDist, uPopDist - 2.6, vDepth) : 1.0;
               float alpha = vAlpha * trailFade * depthFade * popEntryFade * barFeather;
               if (alpha * (filament + halo) < 0.002) discard;
-              vec3 tip = mix(normHue, mix(vec3(1.0, 0.96, 0.88), uThemeCoreNorm, uUseTheme),
+              vec3 tip = mix(normHue, mix(vec3(1.0, 0.97, 0.90), uThemeCoreNorm, 0.36 * uUseTheme),
                              min(1.0, uThemeTipWhite + 0.22));
               vec3 hdr = vividFlame * (filament + halo) + tip * headBulb;
               if (uIsFg > 0.5) {
@@ -3833,7 +3876,7 @@
               float softHalo = uIsFg > 0.5 ? exp(-r * r * 2.8) * 0.46 : 0.0;
               float a = vAlpha * (coreGlow + softHalo) * smoothstep(2.0, 6.2, vDepth) * barFeather;
               if (a < 0.006) discard;
-              vec3 tint = mix(vec3(1.0, 0.96, 0.88), uThemeCoreNorm, uUseTheme * (1.0 - step(0.75, vEnvPollen)));
+              vec3 tint = mix(vec3(1.0, 0.97, 0.90), uThemeCoreNorm, 0.34 * uUseTheme * (1.0 - step(0.75, vEnvPollen)));
               vec3 hdr = vColor * 0.66 + tint * coreGlow * vTwinkle * 0.44;
               if (uIsFg > 0.5) {
                 vec3 m = hdr * uExposure * a * 0.90;
@@ -4797,6 +4840,7 @@
         columnHeroCooldownUntil.fill(-Infinity);
         lastBurstColumn = -1;
         lastHeroColumn = -1;
+        themeShotCounter = 0;
         finalePulseAge = 0;
         pendingCrackles.length = 0;
         sharedUniforms.uFinaleRimPulse.value = 0.0;
@@ -4935,13 +4979,27 @@
         [[1.0, 0.48, 0.48], [0.95, 0.18, 0.28]]  // Coral blush
       ];
 
-      // Zero-GC Active-Theme Palette Router (tier: 0=Low, 1=Mid, 2=HighCrown, 3=SoftAccent)
-      function getActivePalette(palName, tier = 1) {
-        if (!themeRuntime) return PALETTES[palName] || PALETTES.champagneGold;
+      // Zero-GC 60-25-15 Theme Harmony Router:
+      // 12/20 (60%) Theme Main | 5/20 (25%) Curated Adjacent Harmonies | 3/20 (15%) Classic Champagne Gold & Titanium Silver
+      const THEME_MIX_SLOTS = Object.freeze([
+        'M', 'M', 'A1', 'M', 'G', 'M', 'A2', 'M', 'M', 'A1',
+        'M', 'S', 'M', 'A2', 'M', 'M', 'G', 'M', 'A1', 'M'
+      ]);
+      let themeShotCounter = 0;
+      function getThemeMainTierPalette(tier) {
         if (tier === 0) return themeRuntime.palLow;
         if (tier === 2) return themeRuntime.palHigh;
         if (tier === 3) return themeRuntime.palSoft;
         return themeRuntime.palMid;
+      }
+      function getActivePalette(palName, tier = 1, role = null) {
+        if (!themeRuntime) return PALETTES[palName] || PALETTES.champagneGold;
+        if (role === 'M')  return getThemeMainTierPalette(tier);
+        if (role === 'A1') return themeRuntime.palAdj1;
+        if (role === 'A2') return themeRuntime.palAdj2;
+        if (role === 'G')  return themeRuntime.palGold;
+        if (role === 'S')  return themeRuntime.palSilver;
+        return getThemeMainTierPalette(tier);
       }
 
       const _tmpCrossRgb = [1, 1, 1];
@@ -5049,10 +5107,20 @@
       function detonateMortar(m) {
         const { x, y, z, type, palette, scale } = m;
         const tier = m.tier ?? 1;
-        const pal = getActivePalette(palette, tier);
+        const shotIdx = themeShotCounter++;
+        const mixRole = themeRuntime
+          ? (m.isFinaleSaturn ? 'M' : THEME_MIX_SLOTS[shotIdx % THEME_MIX_SLOTS.length])
+          : null;
+        const pal = getActivePalette(palette, tier, mixRole);
         const corePalName = m.corePalette || (type === 'doubleChrys' ? (DOUBLE_CHRYS_CORE_PAIR[palette] || 'amberWarmWhite') : palette);
         const coreTier = themeRuntime ? (tier === 2 ? 0 : tier === 0 ? 3 : 2) : tier;
-        const corePal = (m.corePalette || type === 'doubleChrys') ? getActivePalette(corePalName, coreTier) : pal;
+        // Double Chrysanthemum signature contrast: theme/adjacent outer petals + champagne gold / titanium silver / adjacent inner core!
+        const coreRole = themeRuntime
+          ? (mixRole === 'M'
+              ? (shotIdx % 3 === 0 ? 'G' : (shotIdx % 3 === 1 ? 'S' : 'A1'))
+              : (mixRole === 'G' || mixRole === 'S' ? 'M' : (shotIdx % 2 === 0 ? 'G' : 'M')))
+          : null;
+        const corePal = (m.corePalette || type === 'doubleChrys') ? getActivePalette(corePalName, coreTier, coreRole) : pal;
         const breakSeed = Math.random() * 100;
         const isHero = type === 'kamuroWillow' || type === 'doubleChrys' || type === 'goldenPalm';
 
@@ -5069,9 +5137,9 @@
 
         audio.playBoom(x, y, z, (type === 'delicatePeony' || type === 'strobeWaterfall') ? scale * 0.56 : scale);
         emitBurstLight(x, y, z, pal.light[0], pal.light[1], pal.light[2], (isHero ? 2.15 : 1.32) * scale, type === 'kamuroWillow' ? 0.28 : 0.48);
-        const flR = themeRuntime ? themeRuntime.flashCol[0] : pal.cA[0] * 0.95;
-        const flG = themeRuntime ? themeRuntime.flashCol[1] : pal.cA[1] * 0.95;
-        const flB = themeRuntime ? themeRuntime.flashCol[2] : pal.cA[2] * 0.95;
+        const flR = pal.light[0] * 0.92;
+        const flG = pal.light[1] * 0.92;
+        const flB = pal.light[2] * 0.92;
         spawnFlash(x, y, z, flR, flG, flB, (m.isCorridorCanopy ? 9.5 : isHero ? 16 : 9.5) * scale, 0.08);
 
         // Restrained feathered burst-core gunpowder smoke (alpha 0.12-0.16, strictly above horizon, zero green pillars!)
@@ -5104,6 +5172,13 @@
             // lingers gracefully for 5.2–6.3s as the drone smoothly glides into and through it!
             const v0 = (isCanopy ? (56 + Math.random() * 16) : (76 + Math.random() * 20)) * scale * asym;
             const hiStrand = i % 5 === 0;
+            // In theme mode, grand Kamuro Willow keeps classic warm champagne-gold silk trailing behind theme-colored tips!
+            const wTipCol = themeRuntime
+              ? (i % 7 === 0 ? themeRuntime.titaniumSilver : (i % 4 === 0 ? themeRuntime.adj1Soft : (hiStrand ? pal.midRing : pal.cA)))
+              : (hiStrand ? pal.midRing : pal.cA);
+            const wSilkCol = themeRuntime
+              ? (i % 3 === 0 ? pal.cB : themeRuntime.champagneGold)
+              : pal.cB;
             spawnStar({
               x: x + dx * 1.4, y: y + dy * 1.4, z: z + dz * 1.4,
               vx: dx * v0,
@@ -5112,8 +5187,8 @@
               drag: (isCanopy ? 2.04 : 2.68) + Math.random() * 0.20,
               gravity: (isCanopy ? 9.6 : 16.2) + Math.random() * 1.4,
               windW: isCanopy ? 0.68 : 0.75,
-              cA: hiStrand ? pal.midRing : pal.cA,
-              cB: pal.cB,
+              cA: wTipCol,
+              cB: wSilkCol,
               hdr: isDud ? 0.35 : (isCanopy ? 1.56 : 2.18),
               widthScale: isDud ? 0.42 : (isCanopy ? 0.66 : 1.00),
               forceFg: !!m.forceForeground,
@@ -5199,10 +5274,10 @@
         // --- 3. GOLDEN PALM (Hero: Bold Glowing Trunk -> 8 Ultra-Thick Wide-Ribbon Vertical-Arching Golden Fronds!) ---
         if (type === 'goldenPalm') {
           const fronds = 8 + (Math.random() < 0.35 ? 1 : 0);
-          const palmMainA = themeRuntime ? themeRuntime.core : [1.0, 0.95, 0.68];
-          const palmMainB = themeRuntime ? themeRuntime.main : [1.0, 0.54, 0.08];
-          const palmSubA  = themeRuntime ? themeRuntime.soft : [1.0, 0.84, 0.36];
-          const palmSubB  = themeRuntime ? themeRuntime.deepMain : [0.96, 0.38, 0.05];
+          const palmMainA = themeRuntime ? themeRuntime.champagneCore : [1.0, 0.95, 0.68];
+          const palmMainB = themeRuntime ? pal.cB : [1.0, 0.54, 0.08];
+          const palmSubA  = themeRuntime ? pal.cA : [1.0, 0.84, 0.36];
+          const palmSubB  = themeRuntime ? themeRuntime.champagneGold : [0.96, 0.38, 0.05];
           const baseAz = Math.random() * Math.PI * 2;
           for (let i = 0; i < fronds; i++) {
             const az = baseAz + (i / fronds) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
@@ -5241,7 +5316,7 @@
         // --- 4. CROSSETTE (Mid/Accent: 11 Bold Parent Stars -> 0.58s Collective 4-Way '+' Continuous Curved Child Arcs!) ---
         if (type === 'crossette') {
           const parents = 10 + (scale > 0.85 ? 2 : 0);
-          const crossA = themeRuntime ? themeRuntime.core : pal.midRing;
+          const crossA = themeRuntime ? pal.cA : pal.midRing;
           for (let i = 0; i < parents; i++) {
             const phi = Math.acos(1 - 2 * ((i + 0.5) / parents));
             const th = Math.PI * (1 + Math.sqrt(5)) * i + (Math.random() - 0.5) * 0.14;
@@ -5263,10 +5338,10 @@
         if (type === 'saturnRing' || type === 'delicateRing') {
           _nVec.set(Math.sin(m.ringTiltX), Math.cos(m.ringTiltX) * Math.cos(m.ringTiltZ), Math.sin(m.ringTiltZ)).normalize();
           buildOrthonormalBasis(_nVec, _uVec, _vVec);
-          const ringOuterA = themeRuntime ? themeRuntime.soft : pal.cA;
-          const ringOuterB = themeRuntime ? themeRuntime.main : pal.cB;
-          const ringCoreA  = themeRuntime ? themeRuntime.core : pal.midRing;
-          const ringCoreB  = themeRuntime ? themeRuntime.soft : pal.pistil;
+          const ringOuterA = themeRuntime ? pal.cA : pal.cA;
+          const ringOuterB = themeRuntime ? pal.cB : pal.cB;
+          const ringCoreA  = themeRuntime ? themeRuntime.champagneCore : pal.midRing;
+          const ringCoreB  = themeRuntime ? (shotIdx % 2 === 0 ? themeRuntime.champagneGold : themeRuntime.adj1Soft) : pal.pistil;
 
           const isFin = !!m.isFinaleSaturn;
           const ringN = isFin ? 92 : Math.round(96 * scale);
@@ -5755,7 +5830,7 @@
               [_uVec.x, _uVec.y, _uVec.z], [-_uVec.x, -_uVec.y, -_uVec.z],
               [_vVec.x, _vVec.y, _vVec.z], [-_vVec.x, -_vVec.y, -_vVec.z]
             ];
-            const childA = themeRuntime ? themeRuntime.soft : [1.0, 0.96, 0.86];
+            const childA = themeRuntime ? (i % 2 === 0 ? themeRuntime.titaniumSilver : themeRuntime.champagneCore) : [1.0, 0.96, 0.86];
             _tmpCrossRgb[0] = st.rB; _tmpCrossRgb[1] = st.gB; _tmpCrossRgb[2] = st.bB;
             for (let cIdx = 0; cIdx < 4; cIdx++) {
               const d = dirs[cIdx];
@@ -5776,11 +5851,12 @@
           if (st.age >= st.life || st.y < 1.5) {
             if (showTime < CLOSE_START && st.crackle && !st.crackled) {
               st.crackled = true;
-              const crColA = themeRuntime ? themeRuntime.core : null;
-              const crColB = themeRuntime ? themeRuntime.soft : null;
+              const crColA = themeRuntime ? themeRuntime.titaniumSilver : null;
+              const crColB = themeRuntime ? themeRuntime.champagneGold : null;
+              const crColC = themeRuntime ? themeRuntime.soft : null;
               for (let k = 0; k < 14; k++) {
                 const a = Math.random() * Math.PI * 2, b = (Math.random() - 0.5) * Math.PI, sp = 18 + Math.random() * 26;
-                const cc = themeRuntime ? (k % 3 === 0 ? crColA : crColB) : null;
+                const cc = themeRuntime ? (k % 3 === 0 ? crColA : (k % 3 === 1 ? crColB : crColC)) : null;
                 spawnStardust(
                   st.x, st.y, st.z,
                   Math.cos(a) * Math.cos(b) * sp, Math.sin(b) * sp, Math.sin(a) * Math.cos(b) * sp,
@@ -5893,11 +5969,13 @@
           const hdrNow = sp.hdr * (1 - prog * 0.32), o3 = spDraw * 3, o4 = spDraw * 4;
           sparkPosBuf[o3] = sp.x; sparkPosBuf[o3 + 1] = sp.y; sparkPosBuf[o3 + 2] = sp.z;
           if (themeRuntime && !sp.isEnvPollen) {
+            // Preserve each spark's own harmonious hue (main / adjacent / champagne gold / silver) while cooling cleanly
+            const cool = prog * 0.36;
             const em = themeRuntime.ember;
-            const emT = prog * 0.70;
-            sparkColBuf[o3]     = (sp.r + (em[0] - sp.r) * emT) * hdrNow;
-            sparkColBuf[o3 + 1] = (sp.g + (em[1] - sp.g) * emT) * hdrNow;
-            sparkColBuf[o3 + 2] = (sp.b + (em[2] - sp.b) * emT) * hdrNow;
+            const emKiss = prog * 0.14;
+            sparkColBuf[o3]     = ((sp.r * (1 - cool * 0.16)) + (em[0] - sp.r) * emKiss) * hdrNow;
+            sparkColBuf[o3 + 1] = ((sp.g * (1 - cool * 0.28)) + (em[1] - sp.g) * emKiss) * hdrNow;
+            sparkColBuf[o3 + 2] = ((sp.b * (1 - cool * 0.34)) + (em[2] - sp.b) * emKiss) * hdrNow;
           } else {
             const cool = prog * 0.42;
             sparkColBuf[o3]     = (sp.r * (1 - cool * 0.14)) * hdrNow;
